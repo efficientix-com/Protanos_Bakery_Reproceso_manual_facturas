@@ -24,8 +24,6 @@ define(['N/ui/serverWidget', 'N/log'], (serverWidget, log) => {
                 id: 'custpage_sftp_password',
                 label: 'SFTP Password (Secret)',
                 restrictToDomains: [
-                    'a1f51.us-west-1.sftpcloud.io',
-                    'sftpcloud.io',
                     'sftp.net-chef.com',
                     '66.151.178.136'
                 ],

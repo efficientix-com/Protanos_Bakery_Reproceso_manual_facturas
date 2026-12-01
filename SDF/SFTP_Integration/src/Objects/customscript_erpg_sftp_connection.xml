@@ -170,10 +170,10 @@
     </scriptdeployment>
     <scriptdeployment scriptid="customdeploy_erpg_sftp_connection_manual">
       <custscript_erpg_resend_internal_ids></custscript_erpg_resend_internal_ids>
-      <custscript_erpg_sftp_hostname>a1f51.us-west-1.sftpcloud.io</custscript_erpg_sftp_hostname>
-      <custscript_erpg_sftp_password>c09fc598939c4e7180458c8b36216c83</custscript_erpg_sftp_password>
+      <custscript_erpg_sftp_hostname>sftp.net-chef.com</custscript_erpg_sftp_hostname>
+      <custscript_erpg_sftp_password>283dfa35409848549f5593364c9e1f34</custscript_erpg_sftp_password>
       <custscript_erpg_sftp_port>22</custscript_erpg_sftp_port>
-      <custscript_erpg_sftp_username>297f480baeaa4835bc64c624beb02265</custscript_erpg_sftp_username>
+      <custscript_erpg_sftp_username>GoUrJUSs</custscript_erpg_sftp_username>
       <isdeployed>T</isdeployed>
       <loglevel>DEBUG</loglevel>
       <status>NOTSCHEDULED</status>

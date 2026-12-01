@@ -225,16 +225,9 @@ define([
 		var password = scriptObj.getParameter({ name: 'custscript_erpg_sftp_password' });
 		var port = scriptObj.getParameter({ name: 'custscript_erpg_sftp_port' });
 
-		// Dynamic hostKey detection based on hostname
-		var hostKeyVar = "";
+		var hostKeyVar = "sftp.net-chef.com ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBP06Ry+BsCkmmX1fwJmBOAjzsvfpQqnBUKeo07QhmsVqsUAczvVd+NfZq7VxzcllI4UZcxEYjnXttqzeqYuwjoNmNYE3aBFJfrFdTl0lwt6YRTsbCyWPc5WdyH1faF2WtQ==";
 		var hostKeyTypeVar = "ecdsa";
 		var sftpDirectory = "/inbound";
-
-		//var hostKeyVar = "66.151.178.136 ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBO0GzhXKX2LNTj3wrzwaMuXEW+Hca581i84wTaNG74Az8qBR/rWXPIXMBAFSA2Tvf8/e4fhL3urYaMvJe6soRdqGxa80/8Wl9evvN8oFrte2WFF+7Jk7NOap/Las1ZgsBw=="
-		// ** O R I G I N A L
-		// ** var hostKeyVar = "sftp.net-chef.com ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBP06Ry+BsCkmmX1fwJmBOAjzsvfpQqnBUKeo07QhmsVqsUAczvVd+NfZq7VxzcllI4UZcxEYjnXttqzeqYuwjoNmNYE3aBFJfrFdTl0lwt6YRTsbCyWPc5WdyH1faF2WtQ=="
-		// ** T E S T  O N L I N E 
-		hostKeyVar = "a1f51.us-west-1.sftpcloud.io ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBELYopkHc6vi++AqprGSo00zclDui4Ywj08QrnZgkLOF9v8PX8nlNErFMpnq9XyDGhYTKcWK/NtmeHYJIeQ89XM=";
 
 		var portNum = port ? parseInt(port, 10) : 22;
 
