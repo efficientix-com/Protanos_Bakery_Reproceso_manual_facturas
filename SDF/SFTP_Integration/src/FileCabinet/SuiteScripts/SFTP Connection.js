@@ -57,30 +57,26 @@ define([
 		}
 
 		try {
-			// Clientes dinámicos de tabla personalizada (opción configurable)
-			// var clientesActivos = libEnvio.obtenerClientesSftpActivos();
-			// log.audit('Clientes SFTP Configurados', `Total clientes activos para búsqueda programada: ${clientesActivos.length}`);
+			var clientesActivos = libEnvio.obtenerClientesSftpActivos();
+			log.audit('Clientes SFTP Configurados', `Total clientes activos para búsqueda programada: ${clientesActivos.length}`);
 
 			var tsvString = ''; // Initialize the TSV string
 			var invoiceSearchObj = search.create({
-				//type: "invoice",
 				type: "transaction",
 				filters:
 				[
-					["type","anyof","CustInvc"], 
+					["type", "anyof", "CustInvc"], 
 					"AND", 
-					// ["name","anyof", clientesActivos], // Dynamic clients lookup (Efficientix)
-					["name","anyof","3809","3815","3827","3833","6148","3794","6125","3858","3864","3870","3789","3876","3888","3898","3908","6028","3926","3801","3846","3852","3882","3821","3839","3914","3920"], //Add in customer internal id as needed
+					["name", "anyof", clientesActivos], //Add in customer internal id as needed
 					"AND",
-					//["trandate","on","12/16/2024","12/16/2024"] //MM/DD/YYYY
-					["trandate","within","today"]
+					["trandate", "within", "today"]
 				],
-				/**
-				[
-					["internalidnumber","equalto","1507325"]
-				],**/
 				columns:
 				[
+					search.createColumn({
+						name: "internalid",
+						label: "Internal ID"
+					}),
 					search.createColumn({
 						name: "formulatext_linetypeind",
 						formula: "CASE WHEN {mainline} = '*' THEN 'H' ELSE 'D' END",
@@ -103,7 +99,7 @@ define([
 					}),
 					search.createColumn({
 						name: "formulatext_invprice",
-						formula: "CASE WHEN {mainline} = '*' THEN '' ELSE TO_CHAR(ROUND({rate} * NVL(TO_NUMBER({custcol4}), 1) * NVL(TO_NUMBER({custcol3}), 1), 2)) END", //TO_CHAR(ROUND(({rate}*NVL(TO_NUMBER({custcol4}),1)),2)) END",
+						formula: "CASE WHEN {mainline} = '*' THEN '' ELSE TO_CHAR(ROUND({rate} * NVL(TO_NUMBER({custcol4}), 1) * NVL(TO_NUMBER({custcol3}), 1), 2)) END",
 						label: "Invoice Price"
 					}),
 					search.createColumn({
@@ -140,8 +136,6 @@ define([
 					];
 				}
 			}
-
-			//invoiceSearchObj.filters = [search.createFilter({name: "internalid", operator: search.Operator.ANYOF, values: "1507325"})];
 
 			var processedInvoiceIds = new Set();
 			var processedDateStr = null;
@@ -207,7 +201,7 @@ define([
 			if (!formattedDate) {
 				var today = new Date();
 				var dd = String(today.getDate()).padStart(2, '0');
-				var mm = String(today.getMonth() + 1).padStart(2, '0'); //January is 0!
+				var mm = String(today.getMonth() + 1).padStart(2, '0');
 				var yyyy = today.getFullYear();
 				formattedDate = mm + '' + dd + '' + yyyy;
 			}
@@ -249,7 +243,6 @@ define([
 				port: portNum,
 				directory: sftpDirectory
 			});
-			log.debug('Got to create connection');
 			log.audit('Conexion SFTP Exitosa', `Conectado exitosamente a ${hostname}:${portNum}${sftpDirectory}`);
 
 			// Upload the file
@@ -258,7 +251,6 @@ define([
 				file: tsvFile,
 				replaceExisting: true
 			});
-			log.debug('Got to after uploading file');
 			log.audit('File Uploaded', `Archivo ${fileName} subido exitosamente a ${sftpDirectory}`);
 
 			// ==========================================================
