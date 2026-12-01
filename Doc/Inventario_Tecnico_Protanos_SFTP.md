@@ -1,180 +1,141 @@
-# Inventario Técnico · Integración SFTP Protano's Bakery
-**Proyecto:** Reproceso y Envío Manual/Automático de Facturas por SFTP (Flanigans)  
-**Cliente:** Protano's Bakery  
-**Proveedor / Autor:** Efficientix (EFX)  
-**Desarrollador:** Fabián Charris  
-**Fecha de Creación:** 2026-11-26  
-**Versión:** 1.0.0 (Lista para despliegue en entorno de cliente)  
+# Inventario Técnico y Especificación de Despliegue Oficial
+
+## Reproceso Manual y Transmisión SFTP de Facturas
+
+| Campo | Valor |
+|---|---|
+| **Proyecto** | Protano's Bakery |
+| **Módulo** | Reproceso Manual y Transmisión SFTP de Facturas (Flanigans) |
+| **Tarea** | DEV-1147 |
+| **Cliente** | Protano's Bakery |
+| **Plataforma** | Oracle NetSuite |
+| **Proveedor** | Efficientix |
+| **Versión del documento** | 1.0 (Versión Final Oficial de Producción) |
+| **Fecha** | Diciembre 2026 |
+| **Estado** | Aprobado / Listo para Entrega |
+| **Confidencialidad** | Confidencial |
+| **Preparado por** | Efficientix |
 
 ---
 
-## 1. Resumen de la Solución
+## 1. Objetivo y Alcance Técnico
 
-La solución permite a los usuarios de facturación de Protano's Bakery regenerar y transmitir archivos de facturas electrónicas/comerciales en formato CSV estructurado (cabeceras `H` y líneas de detalle `D`) hacia el servidor SFTP de su cliente (**Flanigans**).
+Implementar una solución robusta y autónoma en Oracle NetSuite para el reproceso manual de facturas electrónicas de **Flanigans** por fecha seleccionada, la generación y resguardo del archivo plano `.txt`, la transmisión segura mediante SFTP, el seguimiento integral en bitácora histórica y la marcación masiva asíncrona de las facturas procesadas.
 
-### Arquitectura de Procesamiento Asíncrono
+La arquitectura elimina completamente los IDs fijos (hardcoding) de clientes mediante un registro de configuración dinámica (`[EFX] PB - SFTP Customers`), garantiza la continuidad operativa y utiliza procesamiento desacoplado en segundo plano (Scheduled Script y Map/Reduce) para respetar los límites de gobernanza de NetSuite.
+
+---
+
+## 2. Arquitectura de la Solución Final
+
+```mermaid
+flowchart TD
+    E1["<b>1. Formulario Suitelet</b><br/><code>customscript_efx_pb_reproceso_sl</code><br/>• Selección explícita de fecha<br/>• Lectura de clientes activos<br/>• Validación y bloqueo doble clic"]
+    --> E2["<b>2. Motor Scheduled</b><br/><code>customscript_erpg_sftp_connection</code><br/>• Búsqueda de facturas por fecha<br/>• Construcción del archivo plano .txt<br/>• Guardado en File Cabinet (1440652)"]
+    --> E3["<b>3. Transmisión SFTP</b><br/><code>N/sftp + Password GUID</code><br/>• Conexión segura al servidor Flanigans<br/>• Depósito con reemplazo por fecha<br/>• Bitácora SFTP Status = OK"]
+    --> E4["<b>4. Notificación por Correo</b><br/><code>N/email</code><br/>• Despacho con archivo .txt adjunto<br/>• Respaldo operativo"]
+    --> E5["<b>5. Marcado Masivo Map/Reduce</b><br/><code>customscript_efx_pb_actualizar_mr</code><br/>• Sello custbody_efx_pb_* en Main<br/>• 3 reintentos ante SSS_APP_SERVER_RESTART<br/>• Cierre de Bitácora (Invoices Status = OK)"]
 ```
-┌────────────────────────────────┐
-│   Suitelet UI                  │
-│   (EFX_PB_ReprocesoFacturas_SL)│ ◄─── Usuario selecciona fecha / cliente
-└───────────────┬────────────────┘
-                │
-                │ 1. Valida facturas y crea registro en Bitácora
-                │ 2. Encola Scheduled Script pasando solo IDs
-                ▼
-┌────────────────────────────────┐
-│   Scheduled Script             │
-│   (EFX_PB_ReprocesoFacturas_SS)│ ◄─── Ejecución en segundo plano (Asíncrono)
-└───────────────┬────────────────┘
-                │
-                ├─► Extrae líneas de detalle y formatea CSV (H/D)
-                ├─► Guarda copia en File Cabinet (Carpeta: Protanos_Doc)
-                ├─► Transmite CSV vía SFTP (N/sftp)
-                ├─► Marca Facturas (Enviado=T, Fecha, Enlace Documento)
-                ├─► Actualiza Bitácora (customrecord_efx_pb_sftp_log) a OK / Error
-                └─► Envía Correo de Notificación con CSV adjunto
-```
 
 ---
 
-## 2. Inventario de Objetos SDF (XML)
+## 3. Inventario Oficial de Objetos NetSuite
 
-Todos los objetos están empaquetados bajo SuiteCloud Development Framework (SDF) en el directorio `src/Objects/`.
+### 3.1. Scripts y Deployments
 
-### 2.1. Campos Personalizados de Transacción (Factura / Invoice)
-
-| ID de Objeto XML | ID de Script (Script ID) | Nombre en UI | Tipo de Campo | Descripción / Uso |
-|---|---|---|---|---|
-| `custbody_efx_pb_enviado_sftp.xml` | `custbody_efx_pb_enviado_sftp` | EFX - Enviado por SFTP | `CHECKBOX` | Indica si la factura ya fue transmitida exitosamente por SFTP. Solo lectura en UI. |
-| `custbody_efx_pb_fecha_envio_sftp.xml` | `custbody_efx_pb_fecha_envio_sftp` | EFX - Fecha Envío SFTP | `DATETIMETZ` | Fecha y hora exacta de la transmisión SFTP exitosa. |
-| `custbody_efx_pb_archivo_sftp.xml` | `custbody_efx_pb_archivo_sftp` | EFX - Archivo SFTP Generado | `DOCUMENT` | Enlace directo al archivo CSV generado en el File Cabinet que contiene esta factura (para auditoría). |
-
-### 2.2. Listas Personalizadas
-
-| ID de Objeto XML | ID de Script | Nombre | Valores / IDs Internos |
-|---|---|---|---|
-| `customlist_efx_pb_estado_envio.xml` | `customlist_efx_pb_estado_envio` | EFX - PB Estado Envío SFTP | 1: `Pendiente`<br/>2: `En proceso`<br/>3: `Completado (OK)`<br/>4: `Error` |
-
-### 2.3. Registros Personalizados (Custom Records - Bitácora)
-
-| ID de Objeto XML | ID de Script | Nombre | Descripción |
-|---|---|---|---|
-| `customrecord_efx_pb_sftp_log.xml` | `customrecord_efx_pb_sftp_log` | EFX - PB Log Envío SFTP | Registro de auditoría y trazabilidad histórica de cada ejecución SFTP (manual o automática). |
-
-#### Campos del Registro de Bitácora (`customrecord_efx_pb_sftp_log`)
-| ID de Campo | Etiqueta | Tipo | Descripción |
-|---|---|---|---|
-| `custrecord_efx_pb_log_fecha_solicitada` | Fecha Solicitada | `DATE` | Fecha de las facturas seleccionadas para reproceso |
-| `custrecord_efx_pb_log_cliente` | Cliente | `TEXT` | ID o nombre del cliente destino (ej: 3375 - Flanigans) |
-| `custrecord_efx_pb_log_usuario` | Usuario Solicitante | `SELECT` (Employee) | Usuario que disparó el reproceso |
-| `custrecord_efx_pb_log_inicio` | Fecha/Hora Inicio | `DATETIMETZ` | Momento en que se encoló la tarea |
-| `custrecord_efx_pb_log_fin` | Fecha/Hora Fin | `DATETIMETZ` | Momento en que finalizó la ejecución |
-| `custrecord_efx_pb_log_task_id` | ID Tarea NetSuite | `TEXT` | Task ID asignado por el motor de colas de NetSuite |
-| `custrecord_efx_pb_log_estado` | Estado | `SELECT` (`customlist_efx_pb_estado_envio`) | Estado actual: Pendiente, En proceso, Completado o Error |
-| `custrecord_efx_pb_log_num_facturas` | Total Facturas | `INTEGER` | Cantidad de facturas agrupadas en el lote |
-| `custrecord_efx_pb_log_ids_procesados` | Facturas Procesadas | `CLOBTEXT` | Lista de TranIDs/Números de factura procesados |
-| `custrecord_efx_pb_log_nombre_archivo` | Nombre Archivo | `TEXT` | Nombre del archivo CSV transmitido |
-| `custrecord_efx_pb_log_archivo` | Archivo Generado | `DOCUMENT` | Enlace al archivo CSV almacenado en File Cabinet |
-| `custrecord_efx_pb_log_modo` | Modo de Envío | `TEXT` | `SFTP` o `SIMULACION` |
-| `custrecord_efx_pb_log_detalle_error` | Detalle / Error | `CLOBTEXT` | Registro de errores técnicos o stack trace en caso de fallo |
-
-### 2.4. Scripts y Deployments
-
-| ID de Objeto XML | Script ID | Tipo | Deployments | Descripción |
-|---|---|---|---|---|
-| `customscript_efx_pb_reproceso_sl.xml` | `customscript_efx_pb_reproceso_sl` | Suitelet | `customdeploy_efx_pb_reproceso_sl` | Pantalla UI del reproceso manual y visualizador de bitácora en vivo. |
-| `customscript_efx_pb_reproceso_cs.xml` | `customscript_efx_pb_reproceso_cs` | Client Script | Asociado al Suitelet | Validaciones del lado del cliente (confirmación y recarga de pantalla). |
-| `customscript_efx_pb_reproceso_ss.xml` | `customscript_efx_pb_reproceso_ss` | Scheduled Script | 1. `customdeploy_efx_pb_reproceso_ss` (On-Demand / Reproceso)<br/>2. `customdeploy_efx_pb_envio_diario_ss` (Scheduled automático) | Procesador asíncrono de generación CSV, transporte SFTP, marcado y alertas. |
-
-*(Nota: La utilidad `EFX_PB_Credenciales_SL.js` se encuentra aislada en `Tools/Credenciales_SFTP/` para ser usada únicamente por el equipo técnico durante la configuración inicial del GUID sin sobrecargar el paquete principal de producción).*
+| Tipo de Script | Script ID | Deployment ID | Archivo Fuente | Estado / Acceso | Propósito y Función |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Suitelet** | `customscript_efx_pb_reproceso_sl` | `customdeploy_efx_pb_reproceso_sl` | `/SuiteScripts/SFTP_Protanos/EFX_PB_ReprocesoFacturas_SL.js` | `RELEASED`<br/>*(Roles autorizados)* | Formulario interactivo de usuario, validación de facturas y encolado asíncrono. |
+| **Client Script** | `customscript_efx_pb_reproceso_cs` | Asociado al Suitelet | `/SuiteScripts/SFTP_Protanos/EFX_PB_ReprocesoFacturas_CS.js` | N/A | Validaciones en pantalla, confirmación antes de enviar y refresco de bitácora. |
+| **Scheduled** | `customscript_erpg_sftp_connection` | `customdeploy_erpg_sftp_connection` | `/SuiteScripts/SFTP Connection.js` | `NOTSCHEDULED`<br/>*(Invocado on-demand / cron)* | Extracción de datos, armado de archivo `.txt`, transmisión SFTP y envío de correo. |
+| **Scheduled (Secundario)** | `customscript_erpg_sftp_connection` | `customdeploy_erpg_sftp_connection_manual` | `/SuiteScripts/SFTP Connection.js` | `NOTSCHEDULED` | Deployment alterno para ejecuciones concurrentes. |
+| **Map/Reduce** | `customscript_efx_pb_actualizar_mr` | `customdeploy_efx_pb_actualizar_mr` | `/SuiteScripts/SFTP_Protanos/EFX_PB_ActualizarFacturas_MR.js` | `NOTSCHEDULED`<br/>*(Invocado por Scheduled)* | Marcado masivo asíncrono de facturas con 3 reintentos automáticos. |
 
 ---
 
-## 3. Inventario de Archivos SuiteScript (File Cabinet)
+### 3.2. Parámetros del Scheduled Script (`customscript_erpg_sftp_connection`)
 
-Ubicación en SuiteCloud / File Cabinet: `SuiteScripts/SFTP_Protanos/`
-
-| Archivo | Tipo / Módulo | Descripción |
-|---|---|---|
-| `EFX_PB_Constantes_LIB.js` | Librería SuiteScript 2.1 | Centraliza IDs de scripts, campos, parámetros, valores por defecto y códigos de estado. |
-| `EFX_PB_Envio_LIB.js` | Librería SuiteScript 2.1 | Lógica de negocio: búsqueda de facturas por fecha, formateo del CSV (H/D), marcado masivo y envío de correos de notificación. |
-| `EFX_PB_Transporte_LIB.js` | Librería SuiteScript 2.1 | Manejo de File Cabinet (carpeta `Protanos_Doc`), módulo `N/sftp`, validación de host key, subida y modo simulación. |
-| `EFX_PB_ReprocesoFacturas_SL.js` | Suitelet 2.1 | Formulario de usuario, validación de concurrencia, creación de registro de bitácora y despacho a cola Scheduled. Consulta de estado de tareas (`task.checkStatus`). |
-| `EFX_PB_ReprocesoFacturas_CS.js` | Client Script 2.1 | Controlador de eventos UI: alerta de confirmación antes de enviar y función de refresco de página. |
-| `EFX_PB_ReprocesoFacturas_SS.js` | Scheduled Script 2.1 | Orquestador principal de fondo: lee parámetros, genera CSV, transfiere por SFTP, actualiza bitácora y marca facturas. |
-| `EFX_PB_Credenciales_SL.js` | Suitelet 2.1 | Interfaz segura para guardar la contraseña SFTP y obtener el `passwordGuid` restringido por dominio. |
+| ID del Parámetro | Tipo | Etiqueta | Propósito y Configuración |
+| :--- | :--- | :--- | :--- |
+| `custscript_erpg_sftp_hostname` | `TEXT` | Hostname | Host del servidor SFTP de Flanigans. |
+| `custscript_erpg_sftp_port` | `TEXT` | Port | Puerto de conexión SFTP (Default: `22`). |
+| `custscript_erpg_sftp_username` | `TEXT` | Username | Usuario SFTP asignado por Flanigans. |
+| `custscript_erpg_sftp_password` | `TEXT` | Password | Password GUID generado en NetSuite para la clave SFTP. |
+| `custscript_erpg_resend_internal_ids` | `TEXT` | Resend Internal IDs | Parámetro dinámico inyectado en tiempo de ejecución por el Suitelet con los datos de fecha/facturas a procesar. |
 
 ---
 
-## 4. Parámetros del Deployment Scheduled (`customdeploy_efx_pb_reproceso_ss`)
-
-Estos parámetros se configuran en el Script Deployment y permiten adaptar el comportamiento entre entornos (Sandbox vs Producción) sin alterar código:
-
-| Parámetro | Script ID | Tipo | Valor Recomendado / Descripción |
-|---|---|---|---|
-| **IDs Facturas** | `custscript_efx_pb_ids` | Long Text | Recibido dinámicamente desde el Suitelet |
-| **Fecha Reproceso** | `custscript_efx_pb_fecha` | Free-Form Text | Recibido dinámicamente desde el Suitelet |
-| **ID Bitácora** | `custscript_efx_pb_log_id` | Integer | Recibido dinámicamente desde el Suitelet |
-| **Cliente Destino** | `custscript_efx_pb_customer_id` | Free-Form Text | ID interno del cliente (ej: `3375` Flanigans) |
-| **SFTP Host** | `custscript_efx_pb_sftp_host` | Free-Form Text | Dominio / IP del servidor SFTP del cliente |
-| **SFTP Puerto** | `custscript_efx_pb_sftp_port` | Integer | Puerto SFTP (ej: `22` o `2222`) |
-| **SFTP Usuario** | `custscript_efx_pb_sftp_user` | Free-Form Text | Nombre de usuario SFTP provisto por Flanigans |
-| **SFTP Directorio** | `custscript_efx_pb_sftp_dir` | Free-Form Text | Ruta remota de entrega (ej: `/upload` o `/`) |
-| **SFTP Password GUID** | `custscript_efx_pb_sftp_pwd_guid` | Free-Form Text | GUID seguro generado con `EFX_PB_Credenciales_SL.js` |
-| **SFTP Key ID** | `custscript_efx_pb_sftp_key_id` | Free-Form Text | *(Opcional)* ID del Secret / Llave Privada SSH |
-| **SFTP Host Key** | `custscript_efx_pb_sftp_hostkey` | Free-Form Text | Fingerprint / Llave pública Base64 del servidor SFTP |
-| **SFTP Host Key Type** | `custscript_efx_pb_sftp_hostkey_type` | Free-Form Text | Tipo de llave (`ecdsa` o `rsa`) |
-| **Modo de Transporte** | `custscript_efx_pb_modo` | Free-Form Text | `SFTP` para transmisión real o `SIMULACION` para pruebas |
-| **Correos Notificación** | `custscript_efx_pb_correos` | Free-Form Text | Correos separados por coma para recibir resumen con CSV adjunto |
+### 3.3. Custom Record de Clientes SFTP (`customrecord_efx_pb_sftp_clientes`)
+* **Nombre del Registro:** `[EFX] PB - SFTP Customers`
+* **Campos:**
+  * `custrecord_efx_pb_cliente_ref` *(SELECT a Customer `-2`, Obligatorio)*: Cuenta/local del cliente que participa en la transmisión SFTP hacia Flanigans.
 
 ---
 
-## 5. Procedimiento de Despliegue en Entorno de Producción / Sandbox del Cliente
+### 3.4. Custom Record de Bitácora de Transmisiones (`customrecord_efx_pb_sftp_log`)
+* **Nombre del Registro:** `[EFX] PB - SFTP Transmission Logs`
+* **Campos:**
 
-### Paso 1: Autenticación SDF en la Cuenta Destino
-En la consola de comandos de la máquina de despliegue:
-```powershell
-Set-Location "d:\Efficientix\Desarrollo SFTP\SDF\SFTP_Integration"
-suitecloud account:setup
-```
-*Seleccionar la cuenta de Protano's Bakery / Autenticar con Token TBA o Browser Login.*
+| Script ID | Tipo de Dato | Etiqueta | Función |
+| :--- | :--- | :--- | :--- |
+| `custrecord_efx_pb_log_fecha_solicitada` | `DATE` | Fecha Solicitada | Fecha de facturas procesadas. |
+| `custrecord_efx_pb_log_cliente` | `TEXT` | Cliente ID | Nombres / IDs de clientes incluidos. |
+| `custrecord_efx_pb_log_usuario` | `SELECT` (`-4`) | Usuario Ejecutor | Usuario de NetSuite que solicitó el reproceso. |
+| `custrecord_efx_pb_log_inicio` | `DATETIMETZ` | Fecha/Hora Inicio | Inicio del proceso. |
+| `custrecord_efx_pb_log_fin` | `DATETIMETZ` | Fecha/Hora Fin | Finalización del proceso. |
+| `custrecord_efx_pb_log_task_id` | `TEXT` | Task ID | ID de la tarea Scheduled de NetSuite. |
+| `custrecord_efx_pb_log_estado` | `SELECT` | Estado | Estado de transmisión SFTP (`customlist_efx_pb_estado_envio`). |
+| `custrecord_efx_pb_log_num_facturas` | `INTEGER` | Número de Facturas | Cantidad de facturas en el lote. |
+| `custrecord_efx_pb_log_ids_procesados` | `CLOBTEXT` | IDs de Facturas Procesadas | Números de transacción (`TranID` / Facturas). |
+| `custrecord_efx_pb_log_nombre_archivo` | `TEXT` | Nombre de Archivo | Nombre del archivo generado. |
+| `custrecord_efx_pb_log_archivo` | `DOCUMENT` | Archivo Generado | Enlace al archivo en el File Cabinet. |
+| `custrecord_efx_pb_log_modo` | `TEXT` | Modo de Envío | Modalidad (`Manual` o `Scheduled`). |
+| `custrecord_efx_pb_log_detalle_error` | `CLOBTEXT` | Detalle / Error | Mensaje descriptivo ante fallos. |
+| `custrecord_efx_pb_log_estado_facturas` | `SELECT` | Estado Facturas | Estado del marcado de facturas (`customlist_efx_pb_estado_envio`). |
+| `custrecord_efx_pb_log_mr_task_id` | `TEXT` | Map/Reduce Task ID | ID de la tarea Map/Reduce. |
 
-### Paso 2: Creación de Carpeta en File Cabinet
-1. Ir a **Documents > Files > File Cabinet**.
-2. Crear la carpeta con nombre: `Protanos_Doc` (en la raíz de File Cabinet o en la ruta deseada).
+---
 
-### Paso 3: Despliegue de Objetos y Scripts con SDF
-Ejecutar el despliegue del proyecto:
-```powershell
-cmd /c "suitecloud project:deploy"
-```
-*SDF creará automáticamente todos los campos de factura, listas, registro de bitácora, scripts y deployments.*
+### 3.5. Custom List de Estados (`customlist_efx_pb_estado_envio`)
+* **Nombre:** `EFX PB - Estados Envío SFTP`
+* **Valores:**
+  1. `val_pendiente` → **Pendiente**
+  2. `val_en_proceso` → **En proceso**
+  3. `val_ok` → **OK**
+  4. `val_sin_facturas` → **Sin facturas**
+  5. `val_error` → **Error**
 
-### Paso 4: Generación del Password GUID
-1. Abrir en el navegador el Suitelet `customdeploy_efx_pb_credenciales_sl`.
-2. Ingresar la contraseña del SFTP de Flanigans.
-3. El Suitelet retornará el `Password GUID`.
-4. Copiar este valor.
+---
 
-### Paso 5: Configuración de Parámetros en los Deployments
-1. Ir a **Customization > Scripting > Script Deployments**.
-2. Editar `customdeploy_efx_pb_reproceso_ss` y `customdeploy_efx_pb_envio_diario_ss`.
-3. Establecer:
-   - SFTP Host
-   - SFTP Puerto
-   - SFTP Usuario
-   - SFTP Directorio
-   - SFTP Password GUID (el generado en el paso 4)
-   - SFTP Host Key
-   - SFTP Host Key Type (`ecdsa` o `rsa`)
-   - SFTP Modo (`SFTP`)
-   - Correos de Notificación
-   - Cliente por Defecto (ID del cliente Flanigans en esa cuenta)
-4. Guardar.
+### 3.6. Campos Personalizados de Cabecera en Factura (Subtab `TRANSACTIONMAIN`)
 
-### Paso 6: Prueba de Conectividad End-to-End
-1. Abrir el Suitelet de Reproceso Manual: `customdeploy_efx_pb_reproceso_sl`.
-2. Seleccionar una fecha con facturas existentes de Flanigans.
-3. Presionar **Enviar Facturas por SFTP**.
-4. Verificar en la bitácora que el estado pase a `Completado (OK)` y que el correo de notificación llegue con el CSV adjunto.
-5. Comprobar en una de las facturas que los 3 campos (`custbody_efx_pb_enviado_sftp`, `custbody_efx_pb_fecha_envio_sftp` y `custbody_efx_pb_archivo_sftp`) hayan sido debidamente marcados.
+| Script ID | Tipo de Dato | Etiqueta | Comportamiento |
+| :--- | :--- | :--- | :--- |
+| `custbody_efx_pb_enviado_sftp` | `CHECKBOX` | **SFTP Transmitted** | Marcado en `T` cuando la factura ha sido transmitida exitosamente. |
+| `custbody_efx_pb_fecha_envio_sftp` | `DATETIMETZ` | **SFTP Transmission Date** | Fecha y hora exacta de la transmisión. |
+| `custbody_efx_pb_archivo_sftp` | `DOCUMENT` | **SFTP File** | Enlace directo al archivo `.txt` en el File Cabinet. |
+
+---
+
+### 3.7. Ubicaciones y Entorno de Despliegue
+
+| Elemento | Identificador / Ruta | Detalle |
+| :--- | :--- | :--- |
+| **Cuenta NetSuite Objetivo** | `4942230-sb1` | Protano's Bakery Sandbox. |
+| **Carpeta File Cabinet (.txt)** | ID `1440652` | `SuiteScripts > Flanigans SFTP Invoices`. |
+| **Paquete SDF** | `SDF/SFTP_Integration` | 100% validado con 0 errores e importado en la cuenta Sandbox. |
+| **Repositorio Git** | `Protanos_Bakery_Reproceso_manual_facturas.git` | Rama: `DEV-1147_reproceso_manual_facturas`. |
+
+---
+
+## 4. Reglas Operativas y de Negocio
+
+1. **Selección Obligatoria:** El campo de fecha no tiene valor predeterminado; el usuario debe seleccionarla en el calendario.
+2. **Prevención de Archivos Vacíos:** Si no existen facturas para la fecha y clientes seleccionados, el sistema no transmite archivos y emite una alerta preventiva inmediata.
+3. **Control de Concurrencia:** Se bloquea el encolado si ya existe una tarea activa en estado `Pendiente` o `En proceso` para la misma fecha.
+4. **Resguardo y Reemplazo:** El archivo plano `.txt` generado se almacena en la carpeta `1440652` del File Cabinet y se deposita en el SFTP con reemplazo seguro por fecha según el estándar de Flanigans.
+5. **Notificación y Auditoría:** Se envía correo de confirmación con el archivo `.txt` adjunto y se actualizan en paralelo los campos de cabecera de las facturas vía Map/Reduce con tolerancia a fallos.
+
+---
+
+**© 2026 Efficientix | Confidencial**
