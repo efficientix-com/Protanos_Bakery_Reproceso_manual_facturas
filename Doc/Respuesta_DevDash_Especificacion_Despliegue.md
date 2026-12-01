@@ -19,7 +19,6 @@ En el Sandbox `4942230-sb1`, los scripts de desarrollo Efficientix están organi
 * `/SuiteScripts/SFTP_Protanos/EFX_PB_ReprocesoFacturas_SL.js` → Suitelet Formulario (`customscript_efx_pb_reproceso_sl`)
 * `/SuiteScripts/SFTP_Protanos/EFX_PB_ReprocesoFacturas_CS.js` → Client Script (`customscript_efx_pb_reproceso_cs`)
 * `/SuiteScripts/SFTP_Protanos/EFX_PB_ActualizarFacturas_MR.js` → Map/Reduce (`customscript_efx_pb_actualizar_mr`)
-* `/SuiteScripts/SFTP_Protanos/EFX_PB_GenerarPasswordGuid_SL.js` → Suitelet Utilitario (`customscript_efx_pb_gen_pwd_sl`)
 
 ### B. Ubicación de los Archivos Planos (.txt) Generados
 Los archivos `.txt` generados y transmitidos por el proceso **NO** van en carpetas de scripts ni en `Protanos_Doc` (carpeta que perteneció a pruebas en Demo).  
@@ -38,7 +37,6 @@ La única carpeta autorizada y configurada en el Sandbox es:
 | **Scheduled** | `customscript_erpg_sftp_connection` | `customdeploy_erpg_sftp_connection` | `/SuiteScripts/SFTP Connection.js` | `NOTSCHEDULED`<br/>*(Invocado on-demand / cron)* | Extracción de datos, armado de archivo plano `.txt`, subida SFTP y envío de correo. |
 | **Scheduled (Secundario)** | `customscript_erpg_sftp_connection` | `customdeploy_erpg_sftp_connection_manual` | `/SuiteScripts/SFTP Connection.js` | `NOTSCHEDULED` | Deployment alterno para ejecuciones concurrentes o manuales. |
 | **Map/Reduce** | `customscript_efx_pb_actualizar_mr` | `customdeploy_efx_pb_actualizar_mr` | `/SuiteScripts/SFTP_Protanos/EFX_PB_ActualizarFacturas_MR.js` | `NOTSCHEDULED`<br/>*(Invocado por Scheduled)* | Marcado masivo asíncrono en facturas con 3 reintentos automáticos. |
-| **Suitelet (Utilitario)** | `customscript_efx_pb_gen_pwd_sl` | `customdeploy_efx_pb_gen_pwd_sl` | `/SuiteScripts/SFTP_Protanos/EFX_PB_GenerarPasswordGuid_SL.js` | `RELEASED`<br/>*(Solo Administrador)* | Generador seguro del Password GUID de NetSuite para credenciales SFTP. |
 
 ---
 

@@ -50,7 +50,6 @@ flowchart TD
 | **Scheduled** | `customscript_erpg_sftp_connection` | `customdeploy_erpg_sftp_connection` | `/SuiteScripts/SFTP Connection.js` | `NOTSCHEDULED`<br/>*(Invocado on-demand / cron)* | Extracción de datos, armado de archivo `.txt`, transmisión SFTP y envío de correo. |
 | **Scheduled (Secundario)** | `customscript_erpg_sftp_connection` | `customdeploy_erpg_sftp_connection_manual` | `/SuiteScripts/SFTP Connection.js` | `NOTSCHEDULED` | Deployment alterno para ejecuciones concurrentes. |
 | **Map/Reduce** | `customscript_efx_pb_actualizar_mr` | `customdeploy_efx_pb_actualizar_mr` | `/SuiteScripts/SFTP_Protanos/EFX_PB_ActualizarFacturas_MR.js` | `NOTSCHEDULED`<br/>*(Invocado por Scheduled)* | Marcado masivo asíncrono de facturas con 3 reintentos automáticos. |
-| **Suitelet (Utilitario)** | `customscript_efx_pb_gen_pwd_sl` | `customdeploy_efx_pb_gen_pwd_sl` | `/SuiteScripts/SFTP_Protanos/EFX_PB_GenerarPasswordGuid_SL.js` | `RELEASED`<br/>*(Solo Administrador)* | Generador del Password GUID para las credenciales SFTP en NetSuite. |
 
 ---
 

@@ -290,12 +290,6 @@ const inventarioHtml = `<!DOCTYPE html>
             <td>Marcado masivo paralelo de facturas con reintentos automáticos ante fluctuaciones cloud.</td>
         </tr>
         <tr>
-            <td><code>EFX_PB_GenerarPasswordGuid_SL.js</code></td>
-            <td>Suitelet 2.1</td>
-            <td><code>customscript_efx_pb_gen_pwd_sl</code></td>
-            <td>Utilitario administrativo para generar el token seguro de Password GUID para el SFTP.</td>
-        </tr>
-        <tr>
             <td><code>EFX_PB_Constantes_LIB.js</code></td>
             <td>Librería 2.1</td>
             <td>N/A</td>
@@ -384,8 +378,7 @@ const inventarioHtml = `<!DOCTYPE html>
 <h2>4. Guía de Despliegue en Entornos (Sandbox / Producción)</h2>
 <ol>
     <li><b>Despliegue SDF:</b> Desplegar el paquete mediante <code>suitecloud project:deploy</code>.</li>
-    <li><b>Generación de Password GUID:</b> En el entorno destino, ejecutar el Suitelet utilitario (<code>customscript_efx_pb_gen_pwd_sl</code>), ingresar la clave del SFTP con su dominio y copiar el GUID generado.</li>
-    <li><b>Configuración de Parámetros:</b> En el despliegue del Scheduled Script (<code>customdeploy_erpg_sftp_connection_manual</code>), configurar Host SFTP, Puerto, Usuario, Directorio, Password GUID, Host Key y Correos de notificación.</li>
+    <li><b>Configuración de Parámetros:</b> En el despliegue del Scheduled Script (<code>customdeploy_erpg_sftp_connection</code> / <code>customdeploy_erpg_sftp_connection_manual</code>), configurar Host SFTP, Puerto, Usuario, Password GUID y destinatarios de notificación.</li>
     <li><b>Carga de Clientes SFTP:</b> Registrar los clientes correspondientes a Flanigans en el Custom Record <i>[EFX] PB - SFTP Customers</i>.</li>
 </ol>
 

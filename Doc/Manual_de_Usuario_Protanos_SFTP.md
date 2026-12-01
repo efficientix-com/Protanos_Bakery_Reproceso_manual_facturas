@@ -183,7 +183,6 @@ Tras completarse el Estado 5 (Map/Reduce), cada factura queda sellada en su secc
 | `customscript_efx_pb_reproceso_cs` | Client Script | *[EFX] PB - Reproceso Facturas CS* (Validaciones en pantalla) |
 | `customscript_erpg_sftp_connection` | Scheduled | *SFTP Connection* (Extracción, archivo plano, SFTP y correo) |
 | `customscript_efx_pb_actualizar_mr` | Map/Reduce | *[EFX] PB - Actualización Facturas MR* (Marcado masivo con reintentos) |
-| `customscript_efx_pb_gen_pwd_sl` | Suitelet | *[EFX] PB - Generador Password GUID SL* (Utilitario credenciales SFTP) |
 | `customrecord_efx_pb_sftp_clientes` | Custom Record | *[EFX] PB - SFTP Customers* (Gestión dinámica de clientes Flanigans) |
 | `customrecord_efx_pb_sftp_log` | Custom Record | *[EFX] PB - SFTP Transmission Log* (Bitácora histórica de auditoría) |
 | `customlist_efx_pb_estado_envio` | Custom List | *[EFX] PB - SFTP Transmission Status* (Estados de transmisión) |
