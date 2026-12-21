@@ -68,6 +68,8 @@ define([
 					["type", "anyof", "CustInvc"], 
 					"AND", 
 					["name", "anyof", clientesActivos], //Add in customer internal id as needed
+					// Lista original fija en Producción (antes de usar customrecord_efx_pb_sftp_clientes):
+					// ["name","anyof","3809","3815","3827","3833","6148","3794","6125","3858","3864","3870","3789","3876","3888","3898","3908","6028","3926","3801","3846","3852","3882","3821","3839","3914","3920"],
 					"AND",
 					["trandate", "within", "today"]
 				],
@@ -317,12 +319,7 @@ define([
 			try {
 				var currentUser = runtime.getCurrentUser();
 				var authorId = (currentUser && currentUser.id > 0) ? currentUser.id : -5;
-				var recipients = ['fabiancharris@efficientix.com'];
-				if (currentUser && currentUser.email && currentUser.email.indexOf('unknown-email') === -1) {
-					if (recipients.indexOf(currentUser.email) === -1) {
-						recipients.push(currentUser.email);
-					}
-				}
+				var recipients = obtenerDestinatarios(bitacoraId);
 
 				var emailBodySuccess = `
 					<div style="font-family: Arial, sans-serif; color: #333; max-width: 650px; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
@@ -396,12 +393,7 @@ define([
 			try {
 				var currentUserErr = runtime.getCurrentUser();
 				var authorIdErr = (currentUserErr && currentUserErr.id > 0) ? currentUserErr.id : -5;
-				var recipientsErr = ['fabiancharris@efficientix.com'];
-				if (currentUserErr && currentUserErr.email && currentUserErr.email.indexOf('unknown-email') === -1) {
-					if (recipientsErr.indexOf(currentUserErr.email) === -1) {
-						recipientsErr.push(currentUserErr.email);
-					}
-				}
+				var recipientsErr = obtenerDestinatarios(bitacoraId);
 
 				var todayDate = new Date();
 				var errDateStr = String(todayDate.getMonth() + 1).padStart(2, '0') + '/' + String(todayDate.getDate()).padStart(2, '0') + '/' + todayDate.getFullYear();
@@ -458,6 +450,41 @@ define([
 
 			throw err;
 		}
+	}
+
+	/**
+	 * Destinatarios de las notificaciones: correo fijo de Protano's Bakery y,
+	 * si la ejecución viene del formulario (hay bitácora), el usuario que la solicitó.
+	 * @param {string|null} bitacoraId
+	 * @returns {Array<string>}
+	 */
+	function obtenerDestinatarios(bitacoraId) {
+		var destinatarios = [constantes.CONFIG_DEFAULT.EMAIL_NOTIFICACION];
+		if (!bitacoraId) return destinatarios;
+		try {
+			var logData = search.lookupFields({
+				type: constantes.RECORDS.LOG.ID,
+				id: bitacoraId,
+				columns: [constantes.RECORDS.LOG.FIELDS.USUARIO]
+			});
+			var usuario = logData[constantes.RECORDS.LOG.FIELDS.USUARIO];
+			var usuarioId = (usuario && usuario.length > 0) ? usuario[0].value : null;
+			if (usuarioId) {
+				var empData = search.lookupFields({
+					type: search.Type.EMPLOYEE,
+					id: usuarioId,
+					columns: ['email']
+				});
+				var correoUsuario = (empData.email || '').trim();
+				var yaIncluido = destinatarios.some(function (d) { return d.toLowerCase() === correoUsuario.toLowerCase(); });
+				if (correoUsuario && !yaIncluido) {
+					destinatarios.push(correoUsuario);
+				}
+			}
+		} catch (eDest) {
+			log.error('Error Obteniendo Usuario de Bitácora', eDest.message);
+		}
+		return destinatarios;
 	}
 
 	return {

@@ -1,0 +1,20 @@
+<suitelet scriptid="customscript_efx_pb_gen_pwd_guid">
+  <description>Generates a NetSuite Password GUID and tests the SFTP connection.</description>
+  <isinactive>F</isinactive>
+  <name>EFX PB - Generate SFTP Password GUID</name>
+  <notifyadmins>F</notifyadmins>
+  <notifyemails></notifyemails>
+  <notifyowner>F</notifyowner>
+  <scriptfile>[/SuiteScripts/SFTP_Protanos/GeneratePasswordGUID.js]</scriptfile>
+  <scriptdeployments>
+    <scriptdeployment scriptid="customdeploy_efx_pb_gen_pwd_guid">
+      <allemployees>F</allemployees>
+      <allpartners>F</allpartners>
+      <allroles>F</allroles>
+      <isdeployed>T</isdeployed>
+      <loglevel>ERROR</loglevel>
+      <status>RELEASED</status>
+      <title>EFX PB - Generate SFTP Password GUID</title>
+    </scriptdeployment>
+  </scriptdeployments>
+</suitelet>

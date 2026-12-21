@@ -8,7 +8,10 @@
 define([], () => {
     return {
         CONFIG_DEFAULT: {
-            CLIENTE_DEFAULT: '3375'
+            CLIENTE_DEFAULT: '3375',
+            // Destinatario fijo de las notificaciones (éxito / error) del Scheduled Script.
+            // En ejecuciones desde el formulario se agrega además el usuario registrado en la bitácora.
+            EMAIL_NOTIFICACION: 'audit@protanosbakery.com'
         },
         RECORDS: {
             CLIENTES_SFTP: {

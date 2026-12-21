@@ -157,7 +157,7 @@
       <custscript_erpg_sftp_username>GoUrJUSs</custscript_erpg_sftp_username>
       <isdeployed>T</isdeployed>
       <loglevel>DEBUG</loglevel>
-      <status>NOTSCHEDULED</status>
+      <status>SCHEDULED</status>
       <title>[ERPG] SFTP Connection</title>
       <recurrence>
         <daily>
