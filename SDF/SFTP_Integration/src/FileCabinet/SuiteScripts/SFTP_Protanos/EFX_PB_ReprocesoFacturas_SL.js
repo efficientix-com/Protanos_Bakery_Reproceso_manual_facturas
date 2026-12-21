@@ -17,8 +17,8 @@ define([
     'N/url',
     'N/redirect',
     'N/log',
-    './EFX_PB_Constantes_LIB',
-    './EFX_PB_Envio_LIB'
+    '../Utils_SFTP/EFX_PB_Constantes_LIB',
+    '../Utils_SFTP/EFX_PB_Envio_LIB'
 ], (
     serverWidget,
     message,
@@ -55,7 +55,7 @@ define([
      */
     const handleGet = (request, response) => {
         const form = serverWidget.createForm({
-            title: "Protano's Bakery · Reproceso Manual de Envío de Facturas por SFTP"
+            title: "Protano's Bakery · SFTP Invoice Manual Resend"
         });
 
         form.clientScriptModulePath = './EFX_PB_ReprocesoFacturas_CS.js';
@@ -71,91 +71,120 @@ define([
         if (errorMsgParam) {
             form.addPageInitMessage({
                 type: message.Type.ERROR,
-                title: 'No se pudo iniciar el proceso',
+                title: 'Process could not be started',
                 message: decodeURIComponent(errorMsgParam)
             });
         } else if (statusParam === 'submitted' && logIdParam) {
             form.addPageInitMessage({
                 type: message.Type.CONFIRMATION,
-                title: '✔ Solicitud de Reproceso Enviada a la Cola Exitosamente',
-                message: `El reproceso de facturas para la fecha <b>${fechaParam || ''}</b> ha sido encolado con <b>${numIdsParam || 'X'} facturas agrupadas</b> (Registro en Bitácora <b>#${logIdParam}</b>).<br/>El Scheduled Script procesará la conexión y transmisión SFTP en segundo plano. Puedes presionar el botón <i>Actualizar Bitácora</i> para consultar el avance.`
+                title: '✔ Transmission Request Queued Successfully',
+                message: `Invoice transmission for date <b>${fechaParam || ''}</b> has been queued with <b>${numIdsParam || 'X'} grouped invoices</b> (Execution Log <b>#${logIdParam}</b>).<br/>The background Scheduled Script will connect and transmit the file via SFTP. Click <i>Refresh Log</i> to check the status.`
             });
         }
 
         // Grupo de campos: Parámetros de Envío
         const fieldGroupFiltros = form.addFieldGroup({
             id: 'custpage_fg_filtros',
-            label: 'Parámetros de Reproceso'
+            label: 'Resend Parameters'
         });
 
-        // 1. Campo Fecha (Default: Fecha enviada o día anterior)
+        // 1. Campo Fecha (Sin valor por defecto, obligatorio)
         const fechaField = form.addField({
             id: 'custpage_fecha',
             type: serverWidget.FieldType.DATE,
-            label: 'Fecha de Facturas a Reprocesar',
+            label: 'Invoice Date to Resend',
             container: 'custpage_fg_filtros'
         });
         fechaField.isMandatory = true;
 
-        const hoy = new Date();
-        const ayer = new Date(hoy);
-        ayer.setDate(hoy.getDate() - 1);
-
-        let fechaSeleccionada = ayer;
         if (fechaParam) {
             try {
-                fechaSeleccionada = format.parse({ value: fechaParam, type: format.Type.DATE });
+                fechaField.defaultValue = format.parse({ value: fechaParam, type: format.Type.DATE });
             } catch (eParse) {
-                fechaSeleccionada = ayer;
+                // Ignore parse errors on URL param
             }
         }
-        fechaField.defaultValue = fechaSeleccionada;
 
-        const fechaDefStr = format.format({ value: fechaSeleccionada, type: format.Type.DATE });
-        const clienteSeleccionado = clienteParam || constantes.CONFIG_DEFAULT.CLIENTE_DEFAULT;
-
-        // 2. Campo Cliente Final (Lista de Clientes de NetSuite, Default: 3375)
+        // 2. Campo Cliente Final (Multi-select Inline con todos los clientes activos del Custom Record)
+        const clientesActivos = libEnvio.obtenerClientesSftpActivos();
         const clienteField = form.addField({
             id: 'custpage_cliente',
-            type: serverWidget.FieldType.SELECT,
+            type: serverWidget.FieldType.MULTISELECT,
             source: 'customer',
-            label: 'Cliente Final',
+            label: 'Configured Flanigans SFTP Customers',
             container: 'custpage_fg_filtros'
         });
-        clienteField.isMandatory = true;
-        clienteField.defaultValue = clienteSeleccionado;
+        clienteField.updateDisplayType({ displayType: serverWidget.FieldDisplayType.INLINE });
+        clienteField.defaultValue = clientesActivos;
+
+        const infoField = form.addField({
+            id: 'custpage_info_clientes',
+            type: serverWidget.FieldType.INLINEHTML,
+            label: 'Manage Customers',
+            container: 'custpage_fg_filtros'
+        });
+
+        let recordListUrl = '#';
+        let newRecordUrl = '#';
+        try {
+            newRecordUrl = url.resolveRecord({
+                recordType: constantes.RECORDS.CLIENTES_SFTP.ID,
+                isEditMode: true
+            });
+            recordListUrl = newRecordUrl.replace('custrecordentry.nl', 'custrecordentrylist.nl');
+        } catch (eUrl) {
+            log.error('Error resolving custom record URL', eUrl);
+        }
+
+        infoField.defaultValue = `
+            <div style="margin-top: 4px; font-size: 11px; display: flex; gap: 8px;">
+                <a href="${recordListUrl}" target="_blank" 
+                   style="display: inline-flex; align-items: center; gap: 4px; text-decoration: none; background: #f1f3f4; color: #1a73e8; padding: 3px 8px; border: 1px solid #dadce0; border-radius: 4px; font-weight: 600;">
+                    <span style="font-size: 13px;">⚙</span> SFTP Customers List
+                </a>
+                <a href="${newRecordUrl}" target="_blank" 
+                   style="display: inline-flex; align-items: center; gap: 4px; text-decoration: none; background: #e8f0fe; color: #1967d2; padding: 3px 8px; border: 1px solid #c2e7ff; border-radius: 4px; font-weight: 600;">
+                    <span style="font-size: 13px;">+</span> Add Customer
+                </a>
+            </div>
+        `;
 
         // Botones
         form.addSubmitButton({
-            label: 'Enviar Facturas por SFTP'
+            label: 'Send Invoices via SFTP'
         });
 
         form.addButton({
             id: 'custpage_btn_refresh',
-            label: 'Actualizar Bitácora',
+            label: 'Refresh Log',
             functionName: 'recargarPantalla'
+        });
+
+        form.addButton({
+            id: 'custpage_btn_file_cabinet',
+            label: 'View Generated Files (File Cabinet)',
+            functionName: 'abrirFileCabinet'
         });
 
         // Sublista de Historial / Bitácora
         const sublist = form.addSublist({
             id: 'custpage_sublist_logs',
             type: serverWidget.SublistType.LIST,
-            label: 'Historial Reciente de Reprocesos SFTP'
+            label: 'Recent SFTP Transmission History (Last 50 Logs)'
         });
 
-        sublist.addField({ id: 'custpage_col_id', type: serverWidget.FieldType.TEXT, label: 'ID Log' });
-        sublist.addField({ id: 'custpage_col_fecha_sol', type: serverWidget.FieldType.TEXT, label: 'Fecha Solicitada' });
-        sublist.addField({ id: 'custpage_col_cliente', type: serverWidget.FieldType.TEXT, label: 'Cliente' });
-        sublist.addField({ id: 'custpage_col_usuario', type: serverWidget.FieldType.TEXT, label: 'Usuario' });
-        sublist.addField({ id: 'custpage_col_inicio', type: serverWidget.FieldType.TEXT, label: 'Inicio' });
-        sublist.addField({ id: 'custpage_col_fin', type: serverWidget.FieldType.TEXT, label: 'Fin' });
-        sublist.addField({ id: 'custpage_col_estado', type: serverWidget.FieldType.TEXT, label: 'Estado' });
-        sublist.addField({ id: 'custpage_col_task_status', type: serverWidget.FieldType.TEXT, label: 'Estado Tarea NS' });
-        sublist.addField({ id: 'custpage_col_num_facturas', type: serverWidget.FieldType.TEXT, label: 'N° Facturas' });
-        sublist.addField({ id: 'custpage_col_ids', type: serverWidget.FieldType.TEXTAREA, label: 'IDs Agrupados' });
-        sublist.addField({ id: 'custpage_col_archivo', type: serverWidget.FieldType.TEXT, label: 'Archivo Generado' });
-        sublist.addField({ id: 'custpage_col_modo', type: serverWidget.FieldType.TEXT, label: 'Modo' });
-        sublist.addField({ id: 'custpage_col_detalle', type: serverWidget.FieldType.TEXTAREA, label: 'Detalle / Error' });
+        sublist.addField({ id: 'custpage_col_id', type: serverWidget.FieldType.TEXT, label: 'Log #' });
+        sublist.addField({ id: 'custpage_col_fecha_sol', type: serverWidget.FieldType.TEXT, label: 'Requested Date' });
+        sublist.addField({ id: 'custpage_col_usuario', type: serverWidget.FieldType.TEXT, label: 'User' });
+        sublist.addField({ id: 'custpage_col_inicio', type: serverWidget.FieldType.TEXT, label: 'Start Time' });
+        sublist.addField({ id: 'custpage_col_fin', type: serverWidget.FieldType.TEXT, label: 'End Time' });
+        sublist.addField({ id: 'custpage_col_estado', type: serverWidget.FieldType.TEXT, label: 'SFTP Status' });
+        sublist.addField({ id: 'custpage_col_estado_facturas', type: serverWidget.FieldType.TEXT, label: 'Invoices Status' });
+        sublist.addField({ id: 'custpage_col_task_status', type: serverWidget.FieldType.TEXT, label: 'Scheduled Task' });
+        sublist.addField({ id: 'custpage_col_num_facturas', type: serverWidget.FieldType.TEXT, label: 'Invoice Count' });
+        sublist.addField({ id: 'custpage_col_archivo', type: serverWidget.FieldType.TEXT, label: 'Generated File' });
+        sublist.addField({ id: 'custpage_col_modo', type: serverWidget.FieldType.TEXT, label: 'Mode' });
+        sublist.addField({ id: 'custpage_col_detalle', type: serverWidget.FieldType.TEXTAREA, label: 'Details / Error' });
 
         cargarHistorialSublista(sublist);
 
@@ -191,13 +220,14 @@ define([
                 return;
             }
 
-            // 2. Agrupar IDs de las facturas para esa fecha y cliente
-            log.audit('handlePost:PASO_3_BUSQUEDA_FACTURAS', `Consultando facturas para fecha ${fechaStr} y cliente ${clienteId}...`);
+            // 2. Agrupar IDs de las facturas para esa fecha consultando los clientes configurados
+            const clientesActivos = libEnvio.obtenerClientesSftpActivos();
+            log.audit('handlePost:PASO_3_BUSQUEDA_FACTURAS', `Consultando facturas para fecha ${fechaStr} y ${clientesActivos.length} clientes activos...`);
             let resumen;
             try {
                 resumen = libEnvio.obtenerResumenFacturasFecha({
                     fecha: fechaStr,
-                    customerId: clienteId
+                    customerId: clientesActivos
                 });
                 log.audit('handlePost:PASO_3_RESULTADO', `Facturas encontradas: Total=${resumen.total}, Enviadas=${resumen.enviadas}, Pendientes=${resumen.pendientes}, IDs=[${resumen.ids.join(',')}]`);
             } catch (eResumen) {
@@ -206,8 +236,8 @@ define([
             }
 
             if (resumen.total === 0) {
-                log.audit('handlePost:PASO_3_SIN_FACTURAS', `No se encontraron facturas para ${fechaStr} y cliente ${clienteId}`);
-                redireccionarConError(`No se encontraron facturas para la fecha ${fechaStr} y Cliente ID ${clienteId}.`, fechaStr, clienteId);
+                log.audit('handlePost:PASO_3_SIN_FACTURAS', `No se encontraron facturas para ${fechaStr}`);
+                redireccionarConError(`No pending invoices found for date ${fechaStr} associated with active Flanigans customers.`, fechaStr);
                 return;
             }
 
@@ -229,7 +259,7 @@ define([
                 logRec.setValue({ fieldId: 'name', value: logName });
                 logRec.setValue({ fieldId: constantes.RECORDS.LOG.FIELDS.FECHA_SOLICITADA, value: parsedDate });
                 logRec.setValue({ fieldId: constantes.RECORDS.LOG.FIELDS.CLIENTE, value: clienteId.toString() });
-                logRec.setValue({ fieldId: constantes.RECORDS.LOG.FIELDS.MODO, value: constantes.MODOS_TRANSPORTE.SFTP });
+                logRec.setValue({ fieldId: constantes.RECORDS.LOG.FIELDS.MODO, value: 'SFTP' });
                 
                 if (currentUser && currentUser > 0) {
                     try {
@@ -257,19 +287,15 @@ define([
                 throw eLog;
             }
 
-            // 4. Encolar Scheduled Script pasándole los IDs y parámetros de negocio
-            log.audit('handlePost:PASO_5_ENCOLAR_TASK', `Encolando Scheduled Script (${constantes.SCRIPTS.SCHEDULED.SCRIPT_ID} / ${constantes.SCRIPTS.SCHEDULED.DEPLOY_ID})...`);
+            // 4. Encolar Scheduled Script productivo pasándole los IDs en custscript_erpg_resend_internal_ids
+            log.audit('handlePost:PASO_5_ENCOLAR_TASK', `Encolando Scheduled Script (${constantes.SCRIPTS.SCHEDULED.SCRIPT_ID} / ${constantes.SCRIPTS.SCHEDULED.DEPLOY_ID}) con IDs: [${idsAgrupadosStr}]...`);
             try {
                 const scheduledTask = task.create({
                     taskType: task.TaskType.SCHEDULED_SCRIPT,
                     scriptId: constantes.SCRIPTS.SCHEDULED.SCRIPT_ID,
                     deploymentId: constantes.SCRIPTS.SCHEDULED.DEPLOY_ID,
                     params: {
-                        [constantes.SCRIPTS.SCHEDULED.PARAMS.FECHA]: fechaStr,
-                        [constantes.SCRIPTS.SCHEDULED.PARAMS.LOG_ID]: logId,
-                        [constantes.SCRIPTS.SCHEDULED.PARAMS.CUSTOMER_ID]: clienteId,
-                        [constantes.SCRIPTS.SCHEDULED.PARAMS.IDS]: idsAgrupadosStr,
-                        [constantes.SCRIPTS.SCHEDULED.PARAMS.MODO]: constantes.MODOS_TRANSPORTE.SFTP
+                        [constantes.SCRIPTS.SCHEDULED.PARAMS.RESEND_IDS]: idsAgrupadosStr
                     }
                 });
 
@@ -331,7 +357,8 @@ define([
     };
 
     /**
-     * Busca si ya hay un proceso para la misma fecha en estado Pendiente o En proceso
+     * Busca si ya hay un proceso para la misma fecha en estado Pendiente o En proceso.
+     * Si la tarea asociada ya falló (FAILED), actualiza el log a ERROR automáticamente y permite continuar.
      * @param {string} fechaStr 
      * @returns {Object|null}
      */
@@ -347,13 +374,41 @@ define([
                         constantes.LISTS.ESTADO_ENVIO.VALORES.EN_PROCESO
                     ]]
                 ],
-                columns: ['internalid', constantes.RECORDS.LOG.FIELDS.ESTADO]
+                columns: [
+                    'internalid',
+                    constantes.RECORDS.LOG.FIELDS.ESTADO,
+                    constantes.RECORDS.LOG.FIELDS.TASK_ID
+                ]
             });
 
             const results = logSearch.run().getRange({ start: 0, end: 1 });
             if (results && results.length > 0) {
+                const recId = results[0].getValue({ name: 'internalid' });
+                const taskId = results[0].getValue({ name: constantes.RECORDS.LOG.FIELDS.TASK_ID });
+
+                if (taskId) {
+                    try {
+                        const statusObj = task.checkStatus({ taskId: taskId });
+                        if (statusObj && statusObj.status === task.TaskStatus.FAILED) {
+                            record.submitFields({
+                                type: constantes.RECORDS.LOG.ID,
+                                id: recId,
+                                values: {
+                                    [constantes.RECORDS.LOG.FIELDS.ESTADO]: constantes.LISTS.ESTADO_ENVIO.VALORES.ERROR,
+                                    [constantes.RECORDS.LOG.FIELDS.DETALLE_ERROR]: 'Tarea Scheduled finalizada con error (FAILED)',
+                                    [constantes.RECORDS.LOG.FIELDS.FIN]: new Date()
+                                }
+                            });
+                            log.audit('buscarEnvioEnCurso:AutoRecuperado', `Log #${recId} actualizado a Error porque su tarea ${taskId} falló. Desbloqueando reproceso.`);
+                            return null;
+                        }
+                    } catch (eStatus) {
+                        log.error('buscarEnvioEnCurso:checkStatus', eStatus.message);
+                    }
+                }
+
                 return {
-                    id: results[0].getValue({ name: 'internalid' }),
+                    id: recId,
                     estado: results[0].getText({ name: constantes.RECORDS.LOG.FIELDS.ESTADO })
                 };
             }
@@ -380,7 +435,9 @@ define([
                     fields.INICIO,
                     fields.FIN,
                     fields.ESTADO,
+                    fields.ESTADO_FACTURAS,
                     fields.TASK_ID,
+                    fields.MR_TASK_ID,
                     fields.NUM_FACTURAS,
                     fields.IDS_PROCESADOS,
                     fields.NOMBRE_ARCHIVO,
@@ -389,7 +446,7 @@ define([
                 ]
             });
 
-            const results = logSearch.run().getRange({ start: 0, end: 20 }) || [];
+            const results = logSearch.run().getRange({ start: 0, end: 50 }) || [];
 
             results.forEach((res, index) => {
                 const id = res.getValue({ name: 'internalid' }) || '';
@@ -398,8 +455,10 @@ define([
                 const usuario = res.getText({ name: fields.USUARIO }) || '';
                 const inicio = res.getValue({ name: fields.INICIO }) || '';
                 const fin = res.getValue({ name: fields.FIN }) || '';
-                const estado = res.getText({ name: fields.ESTADO }) || '';
+                const estadoSftp = res.getText({ name: fields.ESTADO }) || '';
+                const estadoFacturas = res.getText({ name: fields.ESTADO_FACTURAS }) || '';
                 const taskId = res.getValue({ name: fields.TASK_ID }) || '';
+                const mrTaskId = res.getValue({ name: fields.MR_TASK_ID }) || '';
                 const numFacturas = res.getValue({ name: fields.NUM_FACTURAS }) || '0';
                 const idsProc = res.getValue({ name: fields.IDS_PROCESADOS }) || '';
                 const nombreArchivo = res.getValue({ name: fields.NOMBRE_ARCHIVO }) || '';
@@ -407,10 +466,41 @@ define([
                 const detalle = res.getValue({ name: fields.DETALLE_ERROR }) || '';
 
                 let nsTaskStatus = 'N/A';
+                let estadoDisplay = estadoSftp;
+                let detalleDisplay = detalle;
                 if (taskId) {
                     try {
                         const statusObj = task.checkStatus({ taskId: taskId });
                         nsTaskStatus = statusObj.status || 'DESCONOCIDO';
+
+                        const rawEstado = res.getValue({ name: fields.ESTADO });
+                        if (nsTaskStatus === task.TaskStatus.FAILED && (rawEstado === constantes.LISTS.ESTADO_ENVIO.VALORES.PENDIENTE || rawEstado === constantes.LISTS.ESTADO_ENVIO.VALORES.EN_PROCESO)) {
+                            try {
+                                record.submitFields({
+                                    type: constantes.RECORDS.LOG.ID,
+                                    id: id,
+                                    values: {
+                                        [fields.ESTADO]: constantes.LISTS.ESTADO_ENVIO.VALORES.ERROR,
+                                        [fields.DETALLE_ERROR]: 'Scheduled task ended with error (FAILED)',
+                                        [fields.FIN]: new Date()
+                                    }
+                                });
+                                estadoDisplay = 'Error';
+                                detalleDisplay = 'Scheduled task ended with error (FAILED)';
+                            } catch (eUpdSub) {}
+                        } else if (nsTaskStatus === task.TaskStatus.COMPLETE && (rawEstado === constantes.LISTS.ESTADO_ENVIO.VALORES.PENDIENTE || rawEstado === constantes.LISTS.ESTADO_ENVIO.VALORES.EN_PROCESO)) {
+                            try {
+                                record.submitFields({
+                                    type: constantes.RECORDS.LOG.ID,
+                                    id: id,
+                                    values: {
+                                        [fields.ESTADO]: constantes.LISTS.ESTADO_ENVIO.VALORES.OK,
+                                        [fields.FIN]: new Date()
+                                    }
+                                });
+                                estadoDisplay = 'OK';
+                            } catch (eUpdComp) {}
+                        }
                     } catch (tErr) {
                         nsTaskStatus = 'ERROR_CHECK';
                     }
@@ -418,17 +508,16 @@ define([
 
                 sublist.setSublistValue({ id: 'custpage_col_id', line: index, value: id.toString() });
                 sublist.setSublistValue({ id: 'custpage_col_fecha_sol', line: index, value: fechaSol.toString() });
-                if (cliente) sublist.setSublistValue({ id: 'custpage_col_cliente', line: index, value: cliente });
                 if (usuario) sublist.setSublistValue({ id: 'custpage_col_usuario', line: index, value: usuario });
                 if (inicio) sublist.setSublistValue({ id: 'custpage_col_inicio', line: index, value: inicio.toString() });
                 if (fin) sublist.setSublistValue({ id: 'custpage_col_fin', line: index, value: fin.toString() });
-                if (estado) sublist.setSublistValue({ id: 'custpage_col_estado', line: index, value: estado });
+                if (estadoDisplay) sublist.setSublistValue({ id: 'custpage_col_estado', line: index, value: estadoDisplay });
+                if (estadoFacturas) sublist.setSublistValue({ id: 'custpage_col_estado_facturas', line: index, value: estadoFacturas });
                 if (nsTaskStatus) sublist.setSublistValue({ id: 'custpage_col_task_status', line: index, value: nsTaskStatus });
                 sublist.setSublistValue({ id: 'custpage_col_num_facturas', line: index, value: numFacturas.toString() });
-                if (idsProc) sublist.setSublistValue({ id: 'custpage_col_ids', line: index, value: idsProc.substring(0, 300) });
                 if (nombreArchivo) sublist.setSublistValue({ id: 'custpage_col_archivo', line: index, value: nombreArchivo });
                 if (modo) sublist.setSublistValue({ id: 'custpage_col_modo', line: index, value: modo });
-                if (detalle) sublist.setSublistValue({ id: 'custpage_col_detalle', line: index, value: detalle.substring(0, 300) });
+                if (detalleDisplay) sublist.setSublistValue({ id: 'custpage_col_detalle', line: index, value: detalleDisplay.substring(0, 300) });
             });
         } catch (e) {
             log.error('cargarHistorialSublista', `Error al cargar historial: ${e.message}`);

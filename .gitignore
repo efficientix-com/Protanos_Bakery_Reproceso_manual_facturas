@@ -1,9 +1,10 @@
-﻿# Dependencies
+# Dependencies
 node_modules/
 package-lock.json
 
 # Local Backups & Logs
-Backup/
+Backup/*
+!Backup/Cliente_Original/
 *.log
 logs/
 npm-debug.log*

@@ -1,7 +1,7 @@
 <suitelet scriptid="customscript_efx_pb_reproceso_sl">
-  <description>Suitelet de interfaz de usuario para reprocesar manualmente el envío de facturas por SFTP.</description>
+  <description>User interface Suitelet for manual resending of invoice files via SFTP to Flanigans.</description>
   <isinactive>F</isinactive>
-  <name>EFX PB - Reproceso Facturas SFTP SL</name>
+  <name>[EFX] PB - SFTP Invoice Manual Resend SL</name>
   <notifyadmins>F</notifyadmins>
   <notifyemails></notifyemails>
   <notifyowner>T</notifyowner>
@@ -15,7 +15,7 @@
       <isonline>F</isonline>
       <loglevel>DEBUG</loglevel>
       <status>RELEASED</status>
-      <title>EFX PB - Reproceso Facturas SFTP SL</title>
+      <title>[EFX] PB - SFTP Invoice Manual Resend</title>
     </scriptdeployment>
   </scriptdeployments>
 </suitelet>

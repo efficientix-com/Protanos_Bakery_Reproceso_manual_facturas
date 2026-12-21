@@ -8,10 +8,10 @@
   <allowquickadd>F</allowquickadd>
   <allowquicksearch>T</allowquicksearch>
   <allowuiaccess>T</allowuiaccess>
-  <description>Bitácora de ejecuciones de reproceso de facturas por SFTP para Protano's Bakery</description>
+  <description>Execution audit log for SFTP invoice transmissions and manual resends for Protano's Bakery</description>
   <isinactive>F</isinactive>
   <isordered>F</isordered>
-  <recordname>EFX PB - Log Envío SFTP</recordname>
+  <recordname>[EFX] PB - SFTP Transmission Logs</recordname>
   <showcreationdate>T</showcreationdate>
   <showcreationdateonlist>T</showcreationdateonlist>
   <showid>T</showid>
@@ -258,6 +258,43 @@
       <label>Detalle / Error</label>
       <searchlevel>2</searchlevel>
       <showinlist>F</showinlist>
+      <storevalue>T</storevalue>
+    </customrecordcustomfield>
+    <customrecordcustomfield scriptid="custrecord_efx_pb_log_estado_facturas">
+      <accesslevel>2</accesslevel>
+      <allowquickadd>F</allowquickadd>
+      <applyformatting>F</applyformatting>
+      <checkspelling>F</checkspelling>
+      <defaultchecked>F</defaultchecked>
+      <displaytype>NORMAL</displaytype>
+      <encryptatrest>F</encryptatrest>
+      <fieldtype>SELECT</fieldtype>
+      <globalsearch>F</globalsearch>
+      <isformula>F</isformula>
+      <ismandatory>F</ismandatory>
+      <isparent>F</isparent>
+      <label>Estado Facturas</label>
+      <searchlevel>2</searchlevel>
+      <selectrecordtype>[scriptid=customlist_efx_pb_estado_envio]</selectrecordtype>
+      <showinlist>T</showinlist>
+      <storevalue>T</storevalue>
+    </customrecordcustomfield>
+    <customrecordcustomfield scriptid="custrecord_efx_pb_log_mr_task_id">
+      <accesslevel>2</accesslevel>
+      <allowquickadd>F</allowquickadd>
+      <applyformatting>F</applyformatting>
+      <checkspelling>F</checkspelling>
+      <defaultchecked>F</defaultchecked>
+      <displaytype>NORMAL</displaytype>
+      <encryptatrest>F</encryptatrest>
+      <fieldtype>TEXT</fieldtype>
+      <globalsearch>F</globalsearch>
+      <isformula>F</isformula>
+      <ismandatory>F</ismandatory>
+      <isparent>F</isparent>
+      <label>Map/Reduce Task ID</label>
+      <searchlevel>2</searchlevel>
+      <showinlist>T</showinlist>
       <storevalue>T</storevalue>
     </customrecordcustomfield>
   </customrecordcustomfields>
