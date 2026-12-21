@@ -2,31 +2,48 @@
 **Cliente:** Protano's Bakery  
 **Desarrollador:** Fabián Charris (Efficientix)  
 **Ruta del Proyecto:** `D:\Efficientix\Desarrollo SFTP\SDF\SFTP_Integration`  
-**Cuenta NetSuite Destino:** `td2914157` (Efficientix Dev - SuiteTax)  
-**Carpeta File Cabinet:** `SuiteScripts/SFTP_Protanos`  
-**Última Actualización:** 2026-11-25 (Conexión SFTP verificada, alineación estricta de arquitectura y envío de IDs de facturas)
+**Cuenta NetSuite Dev:** `TD2914157` (Efficientix Dev - SuiteTax)  
+**Tarea ClickUp:** [DEV-1147](https://app.clickup.com/t/1k5qhvy9h2h)  
+**Repositorio GitHub:** `https://github.com/efficientix-com/Protanos_Bakery_Reproceso_manual_facturas.git`  
+**Última Actualización:** 2026-11-26 (Cierre de fase de desarrollo, PDFs generados y sincronización con ClickUp)
 
 ---
 
-## 📌 1. Información General y Flujo de la Solución
+## 📌 1. Arquitectura y Puntos Clave a Tener en Cuenta
 
-### Arquitectura y Responsabilidades:
+> ⚠️ **Credenciales de SFTP Productivo (Flanigans / Net-Chef):**  
+> - **Servidor / Host:** `sftp.net-chef.com`  
+> - **Usuario:** `GoUrJUSs`  
+> - **Password GUID:** `283dfa35409848549f5593364c9e1f34`  
+> - **Puerto:** `22`  
+> - **Directorio Remoto:** `/inbound`  
+> - **Host Key Type:** `ecdsa`  
+> - **Host Key Base64:** `sftp.net-chef.com ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBP06Ry+BsCkmmX1fwJmBOAjzsvfpQqnBUKeo07QhmsVqsUAczvVd+NfZq7VxzcllI4UZcxEYjnXttqzeqYuwjoNmNYE3aBFJfrFdTl0lwt6YRTsbCyWPc5WdyH1faF2WtQ==`  
+> *(Nota: El Host Key ya se encuentra incorporado en el script/constantes).*
+
+> ⚠️ **Importante para el Pase a Producción:**  
+> En la cuenta de producción del cliente Protano's Bakery **ya existe un Scheduled Script productivo**. En este ambiente de desarrollo creamos `EFX_PB_ReprocesoFacturas_SS.js` como desarrollo/simulación del componente asíncrono para validar de punta a punta la generación del CSV (H/D), la conexión `N/sftp`, la marcación de los 3 campos en factura, el respaldo en File Cabinet y la notificación por correo.  
+> Cuando el cliente entregue el acceso a su cuenta Sandbox/Producción, se ajustarán los IDs de parámetros, rutas remotas finales y compatibilidad con el script existente.
+
+### Componentes Desarrollados:
 1. **Suitelet UI (`EFX_PB_ReprocesoFacturas_SL.js`) + Client Script (`EFX_PB_ReprocesoFacturas_CS.js`):**
-   - Interfaz con selección de fecha y cliente (`3375`).
-   - Consulta los IDs de facturas correspondientes.
+   - Interfaz con selección de fecha y cliente (`3375` por defecto).
+   - Consulta facturas y valida control de concurrencia.
    - Crea el registro de bitácora (`customrecord_efx_pb_sftp_log`) en estado Pendiente.
    - **Encola el Scheduled Script enviándole únicamente los IDs de las facturas (`custscript_efx_pb_ids`)**.
-   - Muestra la tabla de seguimiento con botón *Actualizar Bitácora*.
+   - Muestra tabla de auditoría con consulta en vivo de `task.checkStatus` ("Estado Tarea NS").
 
 2. **Scheduled Script (`EFX_PB_ReprocesoFacturas_SS.js`):**
-   - Recibe la lista de IDs de facturas.
-   - Busca el detalle completo de líneas de cada factura (`libEnvio.buscarFacturas`).
-   - Construye el archivo CSV formateado (registros Header 'H' y Detail 'D').
-   - Conecta al servidor SFTP usando las credenciales del deployment (`N/sftp`).
-   - Carga el archivo en `/upload` con `replaceExisting: true`.
-   - Marca las facturas como enviadas (`custbody_efx_pb_enviado_sftp = T`).
-   - Actualiza la bitácora a `OK`.
-   - Envía el correo electrónico de resumen con el CSV adjunto.
+   - Soporta ejecución manual on-demand y ejecución automática por cron (calcula ayer si no recibe fecha).
+   - Extrae líneas de detalle (`buscarFacturas`).
+   - Construye archivo CSV con cabeceras `H` y líneas de detalle `D`.
+   - Transmite por SFTP (`N/sftp`) con `replaceExisting: true`.
+   - **Marca los 3 campos en cada Factura:**
+     - `custbody_efx_pb_enviado_sftp` = `T`
+     - `custbody_efx_pb_fecha_envio_sftp` = Timestamp actual
+     - `custbody_efx_pb_archivo_sftp` = Enlace al archivo CSV en File Cabinet.
+   - Actualiza la bitácora a `OK` / `Error`.
+   - Envía correo de resumen con CSV adjunto.
 
 3. **Librerías de Soporte:**
    - `EFX_PB_Constantes_LIB.js`: Constantes de registros, campos, listas y scripts.
@@ -35,48 +52,31 @@
 
 ---
 
-## 🏷️ 2. Credenciales y Conectividad SFTP Verificada
+## 🏷️ 2. Entregables y Documentación Generada
 
-- **Host:** `demo.wftpserver.com`
-- **Puerto:** `2222`
-- **Usuario:** `demo`
-- **Password GUID:** Obtenido interactivamente en `EFX_PB_Credenciales_SL.js` y configurado en el Scheduled Script deployment.
-- **Host Key ECDSA (Base64):** `AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBALrVMyBtERl1mbdOoWZeR1v3fMl2uj6C43D5D9g8w/gbPL5DmGAY3UnVHj7SEcBdPAXkqLUgQ4UTNIJKMBC7aI=`
-- **Host Key Type:** `ecdsa`
-- **Directorio Destino:** `/upload`
-
----
-
-## 📝 3. Registro de Objetos en NetSuite Dev (`td2914157`)
-
-| Objeto | ID | Estado |
+| Documento | Formato | Ubicación |
 |---|---|---|
-| Suitelet Reproceso | `customscript_efx_pb_reproceso_sl` / `customdeploy_efx_pb_reproceso_sl` | ✔ Desplegado |
-| Client Script | `customscript_efx_pb_reproceso_cs` | ✔ Desplegado |
-| Scheduled Script | `customscript_efx_pb_reproceso_ss` / `customdeploy_efx_pb_reproceso_ss` | ✔ Desplegado |
-| Suitelet Credenciales | `customscript_efx_pb_credenciales_sl` / `customdeploy_efx_pb_credenciales_sl` | ✔ Desplegado |
-| Check Enviado SFTP | `custbody_efx_pb_enviado_sftp` | ✔ Creado |
-| Fecha/Hora Envío SFTP | `custbody_efx_pb_fecha_envio_sftp` | ✔ Creado |
-| Custom Record Bitácora | `customrecord_efx_pb_sftp_log` | ✔ Creado |
-| Custom List Estados | `customlist_efx_pb_estado_envio` | ✔ Creado |
+| **Manual de Usuario** | PDF | `Doc/Manual_de_Usuario_Protanos_SFTP.pdf` |
+| **Manual de Usuario** | Markdown / HTML | `Doc/Manual_de_Usuario_Protanos_SFTP.md` / `.html` |
+| **Inventario Técnico y Despliegue** | PDF | `Doc/Inventario_Tecnico_Protanos_SFTP.pdf` |
+| **Inventario Técnico y Despliegue** | Markdown | `Doc/Inventario_Tecnico_Protanos_SFTP.md` |
+| **Respaldo de Seguridad Código** | Carpeta Backup | `Backup/Backup_20261126_SFTP_Working/` |
+| **Herramienta Técnica Credenciales** | Carpeta Tools | `Tools/Credenciales_SFTP/` |
 
 ---
 
-## 🚀 4. Registro de Pruebas y Estado del Proyecto
+## 🚀 3. Estado de Tareas
 
-### [2026-11-25] - Verificación Completa del Flujo End-to-End
-- **Suitelet:** Capturó fecha/cliente, validó facturas existentes, agrupó sus IDs y encoló la tarea Scheduled.
-- **Scheduled Script:** Procesó los IDs, extrajo detalle de líneas, construyó el CSV (H/D) y respaldó en File Cabinet (`Protanos_Doc`).
-- **Conexión SFTP:** Handshake SSH y autenticación con `passwordGuid` **exitosos al 100%** contra `demo.wftpserver.com:2222`.
-- **Control de Permisos de Subida:** El rechazo del servidor demo por permisos de solo lectura (`read-only`) fue interceptado correctamente sin romper el script.
-- **Persistencia en Bitácora y Correo:** El archivo CSV generado quedó asignado a la bitácora y adjunto en el correo de notificación.
-
-### Estado de Tareas:
-- [x] Conexión SFTP con NetSuite (`N/sftp`) validada y operativa.
-- [x] Flujo de Suitelet a Scheduled Script mediante IDs de facturas.
-- [x] Generación de CSV con registros Header (H) y Detail (D).
-- [x] Respaldo automático de archivos en File Cabinet (`Protanos_Doc`).
-- [x] Control de errores y persistencia del archivo generado en la bitácora.
-- [x] Envío de correos de notificación con CSV adjunto.
-- [x] Documentación actualizada en `Contexto_Protanos_SFTP.md` y `BITACORA.md`.
-- [ ] Pruebas finales en el servidor SFTP real / productivo del cliente Protano's Bakery.
+- [x] Conexión SFTP y subida real de archivo probada exitosamente (`sftpcloud.io`).
+- [x] Desacople asíncrono Suitelet ➔ Scheduled Script mediante pase de IDs.
+- [x] Construcción de CSV (H/D) conforme a especificación.
+- [x] Creación y despliegue del 3er campo de factura (`custbody_efx_pb_archivo_sftp`).
+- [x] Bitácora histórica con consulta en tiempo real de `task.checkStatus`.
+- [x] Paquete SDF limpio y validado (`71/71 pasos exitosos`).
+- [x] Repositorio Git vinculado a GitHub (`main`, `Dev`, `DEV-1147_reproceso_manual_facturas`).
+- [x] Manual de usuario e inventario técnico compilados en PDF.
+- [x] Reporte de avance publicado en ClickUp (`DEV-1147`).
+- [ ] **Pendiente (Al recibir cuenta del cliente):**
+  - Ajustar parámetros definitivos (Host, Puerto, Usuario, Host Key, Directorio SFTP de Flanigans).
+  - Validar compatibilidad/alineación con el Scheduled Script productivo preexistente de Protano's Bakery.
+  - Ejecutar despliegue SDF y pruebas UAT en Sandbox/Producción del cliente.

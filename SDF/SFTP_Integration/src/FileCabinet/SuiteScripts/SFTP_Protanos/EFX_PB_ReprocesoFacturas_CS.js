@@ -25,20 +25,11 @@ define(['N/ui/dialog', 'N/currentRecord'],
     const saveRecord = (scriptContext) => {
         const rec = scriptContext.currentRecord;
         const fecha = rec.getValue({ fieldId: 'custpage_fecha' });
-        const cliente = rec.getValue({ fieldId: 'custpage_cliente' });
 
         if (!fecha) {
             dialog.alert({
-                title: 'Campo Requerido',
-                message: 'Por favor seleccione una fecha válida para reprocesar el envío de facturas.'
-            });
-            return false;
-        }
-
-        if (!cliente) {
-            dialog.alert({
-                title: 'Campo Requerido',
-                message: 'Por favor seleccione el Cliente Final.'
+                title: 'Required Field',
+                message: 'Please select a valid date to resend invoices.'
             });
             return false;
         }
@@ -46,7 +37,7 @@ define(['N/ui/dialog', 'N/currentRecord'],
         const btnSubmit = document.getElementById('submitter');
         if (btnSubmit) {
             btnSubmit.disabled = true;
-            btnSubmit.value = 'Procesando y encolando envío...';
+            btnSubmit.value = 'Queueing transmission...';
         }
 
         return true;
@@ -65,9 +56,25 @@ define(['N/ui/dialog', 'N/currentRecord'],
         }
     };
 
+    /**
+     * Abre la lista / gestión del Custom Record de Clientes SFTP
+     */
+    const administrarClientes = () => {
+        window.open('/app/common/custom/custrecordentrylist.nl?rectype=customrecord_efx_pb_sftp_clientes', '_blank');
+    };
+
+    /**
+     * Abre la carpeta de archivos SFTP en el File Cabinet de NetSuite
+     */
+    const abrirFileCabinet = () => {
+        window.open('/app/common/media/mediaitemfolders.nl?folder=1440652', '_blank');
+    };
+
     return {
         pageInit: pageInit,
         saveRecord: saveRecord,
-        recargarPantalla: recargarPantalla
+        recargarPantalla: recargarPantalla,
+        administrarClientes: administrarClientes,
+        abrirFileCabinet: abrirFileCabinet
     };
 });
